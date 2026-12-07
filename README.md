@@ -7,3 +7,4 @@ Standalone low-level GPU and Computer Vision systems modules written in CUDA C++
 | # | Module | Focus | Status |
 | --- | --- | --- | --- |
 | 01 | [01-vlm-patch-kv-cache](projects/01-vlm-patch-kv-cache/) | Fused CUDA patch extraction & preallocated KV-cache for VLM inference | Benchmark v1 complete |
+| 02 | [02-shared-mem-separable-conv](projects/02-shared-mem-separable-conv/) | Shared memory tiled separable 2D convolution (`cv_shared_ops`) | Benchmark v1 complete |
