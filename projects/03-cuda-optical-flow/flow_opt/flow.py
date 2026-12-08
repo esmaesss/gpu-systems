@@ -35,7 +35,7 @@ def make_shifted_sequence(batch_size: int = 1, h: int = 256, w: int = 256, dx: f
 
 
 class LucasKanadeFlow(nn.Module):
-    def __init__(self, win_radius: int = 3, eps: float = 1e-4, use_cuda: bool = True) -> None:
+    def __init__(self, win_radius: int = 3, eps: float = 1e-3, use_cuda: bool = True) -> None:
         super().__init__()
         if win_radius < 1 or win_radius > 6:
             raise ValueError("win_radius must be between 1 and 6")
@@ -66,9 +66,13 @@ class LucasKanadeFlow(nn.Module):
         s_xt = F.conv2d(F.pad(ixt, (pad, pad, pad, pad), mode="replicate"), box).squeeze(1)
         s_yt = F.conv2d(F.pad(iyt, (pad, pad, pad, pad), mode="replicate"), box).squeeze(1)
 
+        # eps is a relative threshold on det / trace^2 (in [0, 0.25]), so it is
+        # independent of intensity scale; see vert_sum_and_solve_kernel.
         det = s_xx * s_yy - s_xy * s_xy
-        valid = det.abs() > self.eps
-        inv_det = torch.where(valid, 1.0 / (det + self.eps), torch.zeros_like(det))
+        tr = s_xx + s_yy
+        valid = (tr > 1e-12) & (det > self.eps * tr * tr)
+        safe_det = torch.where(valid, det, torch.ones_like(det))
+        inv_det = torch.where(valid, 1.0 / safe_det, torch.zeros_like(det))
         u = inv_det * (-s_yy * s_xt + s_xy * s_yt)
         v = inv_det * (s_xy * s_xt - s_xx * s_yt)
         return torch.stack([u, v], dim=1)

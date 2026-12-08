@@ -102,7 +102,8 @@ __global__ void horiz_tensor_sum_kernel(
     int out_y = blockIdx.y * TILE_H + ty;
     int b = blockIdx.z;
 
-    if (b >= batch_size || out_y >= height) {
+    // Only block-uniform early exits are safe before __syncthreads().
+    if (b >= batch_size) {
         return;
     }
 
@@ -137,7 +138,7 @@ __global__ void horiz_tensor_sum_kernel(
 
     __syncthreads();
 
-    if (out_x < width && ty < TILE_H) {
+    if (out_x < width && out_y < height) {
         float sum_xx = 0.0f;
         float sum_yy = 0.0f;
         float sum_xy = 0.0f;
@@ -187,7 +188,8 @@ __global__ void vert_sum_and_solve_kernel(
     int out_y = blockIdx.y * TILE_H + ty;
     int b = blockIdx.z;
 
-    if (b >= batch_size || out_x >= width) {
+    // Only block-uniform early exits are safe before __syncthreads().
+    if (b >= batch_size) {
         return;
     }
 
@@ -198,7 +200,6 @@ __global__ void vert_sum_and_solve_kernel(
     int total_elems = stride_h * TILE_W;
 
     int plane_offset = b * height * width;
-    int gx = clamp_idx(out_x, width);
 
     for (int i = tid; i < total_elems; i += num_threads) {
         int sy = i / TILE_W;
@@ -216,7 +217,7 @@ __global__ void vert_sum_and_solve_kernel(
 
     __syncthreads();
 
-    if (out_y < height && tx < TILE_W) {
+    if (out_x < width && out_y < height) {
         float sum_xx = 0.0f;
         float sum_yy = 0.0f;
         float sum_xy = 0.0f;
@@ -232,17 +233,21 @@ __global__ void vert_sum_and_solve_kernel(
             sum_yt += s_yt[ty + t][tx];
         }
 
+        // Scale-invariant conditioning test: det / trace^2 lies in [0, 0.25]
+        // regardless of intensity range, contrast or window size. Small values
+        // mean an edge (aperture problem) or flat region -> flow is unobservable.
         float det = sum_xx * sum_yy - sum_xy * sum_xy;
+        float tr = sum_xx + sum_yy;
         float u = 0.0f;
         float v = 0.0f;
-        if (fabsf(det) > eps) {
-            float inv_det = 1.0f / (det + eps);
+        if (tr > 1e-12f && det > eps * tr * tr) {
+            float inv_det = 1.0f / det;
             u = inv_det * (-sum_yy * sum_xt + sum_xy * sum_yt);
             v = inv_det * (sum_xy * sum_xt - sum_xx * sum_yt);
         }
 
         int flow_plane_stride = 2 * height * width;
-        int base_out = b * flow_plane_stride + out_y * width + gx;
+        int base_out = b * flow_plane_stride + out_y * width + out_x;
         flow_out[base_out] = u;
         flow_out[base_out + height * width] = v;
     }

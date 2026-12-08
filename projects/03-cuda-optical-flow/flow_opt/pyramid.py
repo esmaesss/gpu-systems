@@ -21,7 +21,7 @@ def warp_frame(frame: torch.Tensor, flow: torch.Tensor) -> torch.Tensor:
 
 
 class PyramidLucasKanadeFlow(nn.Module):
-    def __init__(self, levels: int = 3, win_radius: int = 3, eps: float = 1e-4, use_cuda: bool = True) -> None:
+    def __init__(self, levels: int = 3, win_radius: int = 3, eps: float = 1e-3, use_cuda: bool = True) -> None:
         super().__init__()
         if levels < 1 or levels > 5:
             raise ValueError("levels must be between 1 and 5")
