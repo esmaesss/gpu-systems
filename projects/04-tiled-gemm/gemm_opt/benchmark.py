@@ -10,6 +10,7 @@ def make_fns(A, B):
     fns = {name: (lambda n=name: gemm_ops.gemm_fp32(A, B, n)) for name in FP32_VARIANTS}
     fns["torch_fp32"] = lambda: A @ B
     fns["wmma"] = lambda: gemm_ops.gemm_wmma(Ah, Bh)
+    fns["wmma_tiled"] = lambda: gemm_ops.gemm_wmma_tiled(Ah, Bh)
     fns["torch_fp16"] = lambda: Ah @ Bh
     return fns
 
@@ -17,16 +18,16 @@ def make_fns(A, B):
 def verify():
     torch.manual_seed(0)
     # Odd sizes check the edge handling; 512 also checks the wmma path.
-    for (M, K, N) in [(257, 129, 301), (1000, 777, 333), (512, 512, 512)]:
+    for (M, K, N) in [(257, 129, 301), (1000, 777, 333), (512, 512, 512), (80, 48, 112)]:
         A = torch.randn(M, K, device="cuda")
         B = torch.randn(K, N, device="cuda")
         ref = A.double() @ B.double()
         fns = make_fns(A, B)
-        names = FP32_VARIANTS + (["wmma"] if M % 16 == 0 and N % 16 == 0 and K % 16 == 0 else [])
+        names = FP32_VARIANTS + (["wmma", "wmma_tiled"] if M % 16 == 0 and N % 16 == 0 and K % 16 == 0 else [])
         for name in names:
             out = fns[name]().double()
             rel = ((out - ref).norm() / ref.norm()).item()
-            ok = rel < (1e-2 if name == "wmma" else 1e-5)
+            ok = rel < (1e-2 if name.startswith("wmma") else 1e-5)
             print(f"[Check] {M}x{K} @ {K}x{N}  {name:8s} rel_err={rel:.2e}  {'OK' if ok else 'FAIL'}")
 
 

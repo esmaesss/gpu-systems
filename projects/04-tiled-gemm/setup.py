@@ -6,7 +6,7 @@ setup(
     ext_modules=[
         CUDAExtension(
             name="gemm_ops",
-            sources=["csrc/bindings.cpp", "csrc/gemm.cu"],
+            sources=["csrc/bindings.cpp", "csrc/gemm.cu", "csrc/gemm_wmma_tiled.cu"],
             extra_compile_args={"cxx": ["-O3"], "nvcc": ["-O3"]},
         )
     ],
