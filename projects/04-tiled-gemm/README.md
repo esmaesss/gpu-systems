@@ -33,6 +33,7 @@ Shared-memory staging makes the tensor-core kernel about 1.6x faster. Timings va
 ## Build & Run
 
 ```bash
+source ~/projects/vlm-cuda-kv-cache/.venv/bin/activate
 CC=gcc-9 CXX=g++-9 NVCC_PREPEND_FLAGS="-ccbin g++-9" TORCH_CUDA_ARCH_LIST="8.6+PTX" python3 setup.py build_ext --inplace
 python3 -m gemm_opt.benchmark
 ```

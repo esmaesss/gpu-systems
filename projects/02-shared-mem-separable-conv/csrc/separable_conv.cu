@@ -34,7 +34,7 @@ __global__ void horiz_conv_shared_kernel(
     int out_y = blockIdx.y * TILE_H + ty;
     int b_c = blockIdx.z;
 
-    if (b_c >= batch_size * channels || out_y >= height) {
+    if (b_c >= batch_size * channels) {
         return;
     }
 
@@ -58,7 +58,7 @@ __global__ void horiz_conv_shared_kernel(
 
     __syncthreads();
 
-    if (out_x < width && ty < TILE_H) {
+    if (out_x < width && out_y < height) {
         float acc = 0.0f;
         int klen = 2 * radius + 1;
         for (int t = 0; t < klen; ++t) {
@@ -86,7 +86,7 @@ __global__ void vert_conv_shared_kernel(
     int out_y = blockIdx.y * TILE_H + ty;
     int b_c = blockIdx.z;
 
-    if (b_c >= batch_size * channels || out_x >= width) {
+    if (b_c >= batch_size * channels) {
         return;
     }
 
@@ -109,7 +109,7 @@ __global__ void vert_conv_shared_kernel(
 
     __syncthreads();
 
-    if (out_y < height && tx < TILE_W) {
+    if (out_x < width && out_y < height) {
         float acc = 0.0f;
         int klen = 2 * radius + 1;
         for (int t = 0; t < klen; ++t) {
